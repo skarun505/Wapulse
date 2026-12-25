@@ -59,6 +59,15 @@ export default function AdminHealthPage() {
     }
   };
 
+  const updateDlq = async (id: string, status: 'retried' | 'resolved') => {
+    const res = await fetch('/api/admin/audit', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status }),
+    });
+    if (res.ok) void check();
+  };
+
   useEffect(() => {
     void check();
   }, []);
@@ -169,6 +178,24 @@ export default function AdminHealthPage() {
                         <span className="uppercase text-amber-600">{dl.status}</span>
                       </div>
                       <p className="mt-1 text-muted-foreground">{dl.error_message}</p>
+                      <div className="mt-2 flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-6 px-2 text-[10px]"
+                          onClick={() => void updateDlq(dl.id, 'retried')}
+                        >
+                          Mark Retried
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-6 px-2 text-[10px]"
+                          onClick={() => void updateDlq(dl.id, 'resolved')}
+                        >
+                          Resolve
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>

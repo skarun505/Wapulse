@@ -66,6 +66,9 @@ export default function AdminOverviewPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link href="/admin/billing">
+            <Button variant="outline" size="sm">Billing &amp; MRR</Button>
+          </Link>
           <Link href="/admin/analytics">
             <Button variant="outline" size="sm">Analytics</Button>
           </Link>

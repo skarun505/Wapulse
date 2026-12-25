@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 const ADMIN_NAV = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
   { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+  { href: '/admin/billing', label: 'Billing & MRR', icon: CreditCard },
   { href: '/admin/workspaces', label: 'Workspaces', icon: Building2 },
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/plans', label: 'Plans & Quotas', icon: CreditCard },

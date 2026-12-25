@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requirePlatformAdmin, toAdminErrorResponse } from '@/lib/admin/platform-auth'
+import { recordAuditLog } from '@/lib/audit/log'
 
 export async function GET(
   _request: Request,
@@ -83,7 +84,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { adminDb } = await requirePlatformAdmin()
+    const { user, adminDb } = await requirePlatformAdmin()
     const { id } = await context.params
     const body = await request.json().catch(() => null)
     if (!body || typeof body !== 'object') {
@@ -115,6 +116,20 @@ export async function PATCH(
         .upsert(updates, { onConflict: 'account_id' })
       if (error) throw error
     }
+
+    await recordAuditLog({
+      accountId: id,
+      actorUserId: user.id,
+      action: 'admin.workspace_updated',
+      targetType: 'account',
+      targetId: id,
+      metadata: {
+        name: body.name,
+        plan_id: body.plan_id,
+        status: body.status,
+        extend_trial_days: body.extend_trial_days,
+      },
+    })
 
     return NextResponse.json({ ok: true })
   } catch (err) {
