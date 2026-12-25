@@ -1,6 +1,62 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { decrypt } from '@/lib/whatsapp/encryption'
-import type { AiConfig } from './types'
+import { AI_PROVIDER_DEFAULT_MODEL } from './defaults'
+import type { AiConfig, AiProvider } from './types'
+
+export interface PlatformAiFallback {
+  provider: AiProvider
+  model: string
+  baseUrl: string | null
+  apiKey: string
+  embeddingsApiKey: string | null
+}
+
+/**
+ * Platform-level managed AI credentials (AiSensy / WATI model).
+ * When configured in `.env.local`, customers do NOT need to enter
+ * their own OpenAI/Anthropic API key — WaPulse AI works out of the box.
+ */
+export function getPlatformAiFallback(): PlatformAiFallback | null {
+  const rawProvider = (process.env.PLATFORM_AI_PROVIDER ?? '').trim().toLowerCase()
+  const explicitKey = (process.env.PLATFORM_AI_API_KEY ?? '').trim()
+  const openAiKey = (process.env.OPENAI_API_KEY ?? '').trim()
+  const anthropicKey = (process.env.ANTHROPIC_API_KEY ?? '').trim()
+
+  let provider: AiProvider = 'openai'
+  if (rawProvider === 'anthropic' || rawProvider === 'openai' || rawProvider === 'openai_compatible') {
+    provider = rawProvider
+  } else if (!openAiKey && anthropicKey) {
+    provider = 'anthropic'
+  }
+
+  const apiKey =
+    explicitKey ||
+    (provider === 'anthropic' ? anthropicKey : openAiKey) ||
+    openAiKey ||
+    anthropicKey
+
+  if (!apiKey) return null
+
+  const model =
+    (process.env.PLATFORM_AI_MODEL ?? '').trim() ||
+    AI_PROVIDER_DEFAULT_MODEL[provider]
+  const baseUrl =
+    provider === 'openai_compatible'
+      ? (process.env.PLATFORM_AI_BASE_URL ?? '').trim() || null
+      : null
+  const embeddingsApiKey =
+    (process.env.PLATFORM_EMBEDDINGS_API_KEY ?? '').trim() ||
+    openAiKey ||
+    (provider === 'openai' ? apiKey : null)
+
+  return {
+    provider,
+    model,
+    baseUrl,
+    apiKey,
+    embeddingsApiKey,
+  }
+}
 
 interface AiConfigRow {
   provider: 'openai' | 'anthropic' | 'openai_compatible'
@@ -41,17 +97,38 @@ export async function loadAiConfig(
     .eq('account_id', accountId)
     .maybeSingle()
 
+  const platform = getPlatformAiFallback()
+
   if (error) throw error
-  if (!data) return null
+  if (!data) {
+    if (!platform) return null
+    return {
+      provider: platform.provider,
+      model: platform.model,
+      baseUrl: platform.baseUrl,
+      apiKey: platform.apiKey,
+      systemPrompt: null,
+      isActive: true,
+      autoReplyEnabled: false,
+      autoReplyMaxPerConversation: 3,
+      handoffAgentId: null,
+      embeddingsApiKey: platform.embeddingsApiKey,
+    }
+  }
 
   const row = data as AiConfigRow
   // The Playground passes requireActive:false so an admin can test the
   // agent before flipping the master switch on.
   if (requireActive && !row.is_active) return null
-  // Defensive: the column is NOT NULL, but a partial write / manual DB
-  // edit could leave it empty. Treat a missing key as "not configured"
-  // rather than letting decrypt() throw on null.
-  if (!row.api_key) return null
+
+  let resolvedApiKey: string
+  if (row.api_key) {
+    resolvedApiKey = decrypt(row.api_key)
+  } else if (platform) {
+    resolvedApiKey = platform.apiKey
+  } else {
+    return null
+  }
 
   // The embeddings key is optional and independent of the chat key —
   // a corrupt/undecryptable one should downgrade to lexical KB, not
@@ -74,13 +151,13 @@ export async function loadAiConfig(
     provider: row.provider,
     model: row.model,
     baseUrl: row.base_url,
-    apiKey: decrypt(row.api_key),
+    apiKey: resolvedApiKey,
     systemPrompt: row.system_prompt,
     isActive: row.is_active,
     autoReplyEnabled: row.auto_reply_enabled,
     autoReplyMaxPerConversation: row.auto_reply_max_per_conversation,
     handoffAgentId: row.handoff_agent_id,
-    embeddingsApiKey,
+    embeddingsApiKey: embeddingsApiKey ?? platform?.embeddingsApiKey ?? null,
   }
 }
 
@@ -104,7 +181,10 @@ export async function loadEmbeddingsKey(
     .select('embeddings_api_key')
     .eq('account_id', accountId)
     .maybeSingle()
-  if (error || !data?.embeddings_api_key) return { key: null, corrupt: false }
+  const platform = getPlatformAiFallback()
+  if (error || !data?.embeddings_api_key) {
+    return { key: platform?.embeddingsApiKey ?? null, corrupt: false }
+  }
   try {
     return { key: decrypt(data.embeddings_api_key), corrupt: false }
   } catch {

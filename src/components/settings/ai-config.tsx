@@ -61,6 +61,8 @@ export function AiConfig() {
   const [removing, setRemoving] = useState(false);
 
   const [configured, setConfigured] = useState(false);
+  const [platformManaged, setPlatformManaged] = useState(false);
+  const [showCustomKey, setShowCustomKey] = useState(false);
   const [provider, setProvider] = useState<AiProvider>('openai');
   const [model, setModel] = useState(AI_PROVIDER_DEFAULT_MODEL.openai);
   const [baseUrl, setBaseUrl] = useState('');
@@ -94,6 +96,7 @@ export function AiConfig() {
         toast.error(data.error ?? t('loadFailed'));
         return;
       }
+      setPlatformManaged(Boolean(data.platform_managed));
       if (data.configured) {
         setConfigured(true);
         setProvider(data.provider);
@@ -191,7 +194,7 @@ export function AiConfig() {
       toast.error(t('missingBaseUrl'));
       return;
     }
-    if (!configured && !keyEdited) {
+    if (!configured && !keyEdited && !platformManaged) {
       toast.error(t('missingApiKey'));
       return;
     }
@@ -282,6 +285,28 @@ export function AiConfig() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {platformManaged && !hasStoredKey && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm">
+                <div>
+                  <p className="font-semibold text-emerald-700 dark:text-emerald-300">
+                    WaPulse Managed AI Active
+                  </p>
+                  <p className="text-xs text-emerald-700/80 dark:text-emerald-300/80">
+                    No API key required — AI replies, auto-reply, and knowledge search work out of the box.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCustomKey((s) => !s)}
+                  className="text-xs font-medium text-emerald-700 underline hover:opacity-80 dark:text-emerald-300"
+                >
+                  {showCustomKey ? 'Hide custom key' : 'Use custom key (optional)'}
+                </button>
+              </div>
+            )}
+
+            {(!platformManaged || hasStoredKey || showCustomKey) && (
+            <>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label>{t('provider')}</Label>
@@ -381,6 +406,8 @@ export function AiConfig() {
                 </Button>
               </div>
             </div>
+            </>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="ai-embeddings-key">

@@ -1,0 +1,24 @@
+<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="wapulse-grad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="11" fill="url(#wapulse-grad)" />
+  <path
+    d="M11 14.5C11 12.567 12.567 11 14.5 11H25.5C27.433 11 29 12.567 29 14.5V23.5C29 25.433 27.433 27 25.5 27H17.5L12.2 30.2C11.55 30.59 10.72 30.12 10.72 29.36V14.5H11Z"
+    fill="white"
+    fill-opacity="0.16"
+    stroke="white"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M14.5 19.5H16.8L18.4 16L21.1 22.5L22.9 18.2L24.1 19.5H25.8"
+    stroke="white"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

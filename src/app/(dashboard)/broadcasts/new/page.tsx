@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import { toast } from 'sonner';
@@ -23,19 +23,64 @@ const steps = [
 ] as const;
 
 export default function NewBroadcastPage() {
+  return (
+    <Suspense fallback={null}>
+      <NewBroadcastPageInner />
+    </Suspense>
+  );
+}
+
+function NewBroadcastPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const t = useTranslations('Broadcasts.new');
   const { accountId } = useAuth();
   const { createAndSendBroadcast, isProcessing, progress } = useBroadcastSending();
 
+  const [retargetBanner] = useState<number | null>(() => {
+    if (typeof window === 'undefined' || !searchParams.get('retarget')) return null;
+    try {
+      const raw = sessionStorage.getItem('wapulse.retarget');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { name?: string; csvContacts?: { phone: string; name?: string }[] };
+      return parsed.csvContacts?.length ?? null;
+    } catch {
+      return null;
+    }
+  });
+
   const [currentStep, setCurrentStep] = useState(0);
   const [template, setTemplate] = useState<MessageTemplate | null>(null);
-  const [audience, setAudience] = useState<AudienceConfig>({ type: 'all' });
+  const [audience, setAudience] = useState<AudienceConfig>(() => {
+    if (typeof window === 'undefined' || !searchParams.get('retarget')) return { type: 'all' };
+    try {
+      const raw = sessionStorage.getItem('wapulse.retarget');
+      if (!raw) return { type: 'all' };
+      const parsed = JSON.parse(raw) as { csvContacts?: { phone: string; name?: string }[] };
+      if (parsed.csvContacts?.length) {
+        return { type: 'csv', csvContacts: parsed.csvContacts };
+      }
+    } catch {
+      // ignore
+    }
+    return { type: 'all' };
+  });
   const [variables, setVariables] = useState<
     Record<string, { type: 'static' | 'field' | 'custom_field'; value: string }>
   >({});
   const [headerMediaUrl, setHeaderMediaUrl] = useState('');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => {
+    if (typeof window === 'undefined' || !searchParams.get('retarget')) return '';
+    try {
+      const raw = sessionStorage.getItem('wapulse.retarget');
+      if (!raw) return '';
+      const parsed = JSON.parse(raw) as { name?: string };
+      sessionStorage.removeItem('wapulse.retarget');
+      return parsed.name ?? '';
+    } catch {
+      return '';
+    }
+  });
 
   async function handleSend() {
     if (!template) return;
@@ -133,6 +178,12 @@ export default function NewBroadcastPage() {
           {t('subtitle')}
         </p>
       </div>
+
+      {retargetBanner !== null && (
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
+          Retargeting <strong>{retargetBanner}</strong> contacts from your previous campaign. Choose a template below to continue.
+        </div>
+      )}
 
       {/* Step Indicator */}
       <div className="flex items-center justify-between">

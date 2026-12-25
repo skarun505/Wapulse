@@ -27,6 +27,7 @@ import {
   inviteUrl,
 } from "@/lib/auth/invitations";
 import { isAccountRole } from "@/lib/auth/roles";
+import { enforceSeatQuota } from "@/lib/billing/quota";
 import {
   checkRateLimit,
   rateLimitResponse,
@@ -180,6 +181,9 @@ export async function POST(request: Request) {
       RATE_LIMITS.adminAction,
     );
     if (!limit.success) return rateLimitResponse(limit);
+
+    const seatBlock = await enforceSeatQuota(ctx.supabase, ctx.accountId);
+    if (seatBlock) return seatBlock;
 
     const body = (await request.json().catch(() => null)) as
       | { role?: unknown; expiresInDays?: unknown; label?: unknown }

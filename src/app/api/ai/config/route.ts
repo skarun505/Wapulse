@@ -11,6 +11,7 @@ import { embedTexts } from '@/lib/ai/embeddings'
 import { AiError, type AiProvider } from '@/lib/ai/types'
 import { normalizeOpenAiCompatibleBaseUrl } from '@/lib/ai/providers/openai-compatible'
 import { canReuseStoredAiKey } from '@/lib/ai/stored-key'
+import { getPlatformAiFallback } from '@/lib/ai/config'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -48,14 +49,37 @@ export async function GET() {
       )
     }
 
-    if (!data) return NextResponse.json({ configured: false })
+    const platform = getPlatformAiFallback()
+
+    if (!data) {
+      if (platform) {
+        return NextResponse.json({
+          configured: true,
+          platform_managed: true,
+          using_platform_key: true,
+          has_key: false,
+          has_embeddings_key: Boolean(platform.embeddingsApiKey),
+          provider: platform.provider,
+          model: platform.model,
+          base_url: platform.baseUrl,
+          system_prompt: null,
+          is_active: true,
+          auto_reply_enabled: false,
+          auto_reply_max_per_conversation: 3,
+          handoff_agent_id: null,
+        })
+      }
+      return NextResponse.json({ configured: false, platform_managed: false })
+    }
     // The keys are selected only to derive the has_* flags; neither is
     // returned to the client.
     const { api_key, embeddings_api_key, ...safe } = data
     return NextResponse.json({
       configured: true,
+      platform_managed: Boolean(platform),
+      using_platform_key: !api_key && Boolean(platform),
       has_key: !!api_key,
-      has_embeddings_key: !!embeddings_api_key,
+      has_embeddings_key: !!embeddings_api_key || Boolean(platform?.embeddingsApiKey),
       ...safe,
     })
   } catch (err) {
@@ -156,6 +180,7 @@ export async function POST(request: Request) {
       }
       baseUrl = candidate
     }
+    const platform = getPlatformAiFallback()
     if (rawKey) {
       apiKeyPlain = rawKey
     } else if (existing?.api_key && canReuseStoredAiKey(existing, provider, baseUrl)) {
@@ -164,6 +189,8 @@ export async function POST(request: Request) {
       } catch {
         return bad(t('ai.storedKeyReenter'))
       }
+    } else if (platform) {
+      apiKeyPlain = platform.apiKey
     } else {
       return bad(t('ai.apiKeyRequired'))
     }
@@ -222,7 +249,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const encryptedKey = rawKey ? encrypt(rawKey) : null
+    const encryptedKey = rawKey ? encrypt(rawKey) : ''
     const shared: Record<string, unknown> = {
       provider,
       model,

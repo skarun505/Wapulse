@@ -1,7 +1,9 @@
 'use client'
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { Blocks, Bot, MessageSquare, Radio, Workflow } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
 import { createClient } from '@/lib/supabase/client'
@@ -150,6 +152,34 @@ function DashboardPageInner() {
         range={range}
         onRangeChange={handleRangeChange}
       />
+
+      {/* Quick Launch Bar */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {[
+          { href: '/inbox', label: 'Team Inbox', sub: 'Reply to live chats', icon: MessageSquare },
+          { href: '/broadcasts/new', label: 'Launch Campaign', sub: 'Send WhatsApp broadcast', icon: Radio },
+          { href: '/flows', label: 'Flow Builder', sub: 'Automate conversations', icon: Workflow },
+          { href: '/agents', label: 'AI Agents', sub: 'Configure AI replies', icon: Bot },
+          { href: '/integrations', label: 'Connect CRM', sub: 'LSQ, Zoho, HubSpot, SFDC', icon: Blocks },
+        ].map((item) => {
+          const Icon = item.icon
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="group flex items-center gap-3 rounded-xl border border-border bg-card p-3.5 transition-colors hover:border-primary/40 hover:bg-primary/5"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <Icon className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">{item.label}</p>
+                <p className="truncate text-xs text-muted-foreground">{item.sub}</p>
+              </div>
+            </Link>
+          )
+        })}
+      </div>
 
       {data && needsSetup(data.setup) ? (
         <SetupChecklist setup={data.setup} />

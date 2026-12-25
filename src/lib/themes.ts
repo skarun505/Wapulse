@@ -14,8 +14,8 @@
  */
 
 export const THEME_IDS = [
-  "violet",
   "emerald",
+  "violet",
   "cobalt",
   "amber",
   "rose",
@@ -23,9 +23,9 @@ export const THEME_IDS = [
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
-export const DEFAULT_THEME: ThemeId = "violet";
+export const DEFAULT_THEME: ThemeId = "emerald";
 
-export const STORAGE_KEY = "wacrm.theme";
+export const STORAGE_KEY = "wapulse.theme";
 
 /**
  * MODE — the light/dark dimension, orthogonal to the accent theme.
@@ -43,9 +43,9 @@ export const MODES = ["light", "dark"] as const;
 
 export type Mode = (typeof MODES)[number];
 
-export const DEFAULT_MODE: Mode = "dark";
+export const DEFAULT_MODE: Mode = "light";
 
-export const MODE_STORAGE_KEY = "wacrm.mode";
+export const MODE_STORAGE_KEY = "wapulse.mode";
 
 export function isMode(value: unknown): value is Mode {
   return (
@@ -68,16 +68,16 @@ export interface ThemeMeta {
 
 export const THEMES: ReadonlyArray<ThemeMeta> = [
   {
-    id: "violet",
-    name: "Violet",
-    tagline: "The default — confident, slightly playful.",
-    swatch: "oklch(0.526 0.247 293)",
+    id: "emerald",
+    name: "WaPulse Emerald",
+    tagline: "The default — crisp WhatsApp-native emerald for high-velocity teams.",
+    swatch: "oklch(0.60 0.165 162)",
   },
   {
-    id: "emerald",
-    name: "Emerald",
-    tagline: "Growth-coded, nods at messaging without copying WhatsApp green.",
-    swatch: "oklch(0.62 0.16 162)",
+    id: "violet",
+    name: "Violet",
+    tagline: "Confident, modern SaaS purple.",
+    swatch: "oklch(0.526 0.247 293)",
   },
   {
     id: "cobalt",

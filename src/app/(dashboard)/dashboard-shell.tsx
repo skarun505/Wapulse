@@ -9,13 +9,18 @@ import { Header } from "@/components/layout/header";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
+import { useSubscription } from "@/hooks/use-subscription";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Lock } from "lucide-react";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
 // client components can't export Next's metadata object.
 
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, signOut } = useAuth();
+  const { subscription } = useSubscription();
   const router = useRouter();
   const t = useTranslations("DashboardShell");
 
@@ -42,6 +47,30 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   }
 
   if (!user) return null;
+
+  if (subscription?.status === "suspended") {
+    return (
+      <div className="flex h-screen flex-col items-center justify-center bg-background px-4 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/10 text-red-500">
+          <Lock className="h-6 w-6" />
+        </div>
+        <h1 className="mt-4 text-xl font-bold text-foreground">
+          Workspace Paused
+        </h1>
+        <p className="mt-2 max-w-md text-sm text-muted-foreground">
+          Your <strong>{subscription.plan_name}</strong> subscription is currently suspended. Upgrade your plan or contact support to restore access.
+        </p>
+        <div className="mt-6 flex items-center gap-3">
+          <Link href="/pricing" target="_blank" rel="noopener noreferrer">
+            <Button>View Plans &amp; Upgrade</Button>
+          </Link>
+          <Button variant="outline" onClick={() => void signOut()}>
+            Sign Out
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">

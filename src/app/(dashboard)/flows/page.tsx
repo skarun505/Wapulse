@@ -20,6 +20,7 @@ import {
 
 import { useTranslations } from "next-intl";
 import { useCan } from "@/hooks/use-can";
+import { PlanGate } from "@/components/auth/plan-gate";
 import { Button } from "@/components/ui/button";
 import { GatedButton } from "@/components/ui/gated-button";
 import {
@@ -201,6 +202,12 @@ export default function FlowsPage() {
   }
 
   return (
+    <PlanGate
+      feature="flows"
+      requiredPlan="Growth"
+      title="Unlock Visual Flow Builder & Live Simulator"
+      description="Automate WhatsApp conversations with interactive buttons, list menus, input capture, and AI handoff on Growth & Pro plans."
+    >
     <div className="space-y-6 p-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -321,6 +328,7 @@ export default function FlowsPage() {
         </DialogContent>
       </Dialog>
     </div>
+    </PlanGate>
   );
 }
 

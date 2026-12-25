@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { LogOut, Menu, Settings as SettingsIcon, User } from "lucide-react";
+import { LogOut, Menu, Plus, Radio, Settings as SettingsIcon, Smartphone, User, Zap } from "lucide-react";
+import { CommandPalette } from "@/components/layout/command-palette";
 import {
   Avatar,
   AvatarFallback,
@@ -73,7 +74,59 @@ export function Header({ onOpenSidebar }: HeaderProps) {
         </h1>
       </div>
 
-      <div className="flex items-center gap-1 sm:gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2.5">
+        <CommandPalette />
+
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className="hidden h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary-hover focus:outline-none sm:inline-flex"
+            aria-label="Quick create"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Create</span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            sideOffset={6}
+            className="min-w-48 bg-popover text-popover-foreground ring-border"
+          >
+            <DropdownMenuItem
+              render={
+                <Link
+                  href="/broadcasts/new"
+                  className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+                />
+              }
+            >
+              <Radio className="size-4 text-primary" />
+              New Campaign
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              render={
+                <Link
+                  href="/automations/new"
+                  className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+                />
+              }
+            >
+              <Zap className="size-4 text-primary" />
+              New Automation
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className="bg-border" />
+            <DropdownMenuItem
+              render={
+                <Link
+                  href="/settings?tab=whatsapp"
+                  className="text-popover-foreground focus:bg-accent focus:text-accent-foreground"
+                />
+              }
+            >
+              <Smartphone className="size-4 text-muted-foreground" />
+              Connect WhatsApp
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
         <ModeToggle />
 
         <DropdownMenu>

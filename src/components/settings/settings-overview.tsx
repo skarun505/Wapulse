@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronRight, Loader2, Sparkles, ArrowUpRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
+import { useSubscription } from '@/hooks/use-subscription';
 import { useTheme } from '@/hooks/use-theme';
+import { Button } from '@/components/ui/button';
 import { CURRENCIES } from '@/lib/currency';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
@@ -37,6 +40,7 @@ export function SettingsOverview({
 }) {
   const { user, profile, accountId, accountRole, defaultCurrency, canManageMembers } =
     useAuth();
+  const { subscription } = useSubscription();
   const { mode, theme } = useTheme();
   const t = useTranslations('Settings.overview');
   const tRoles = useTranslations('Settings.roles');
@@ -246,6 +250,39 @@ export function SettingsOverview({
           </SettingsChip>
         ) : null}
       </Card>
+
+      {/* Plan & Subscription */}
+      {subscription && (
+        <Card className="mt-4 flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Sparkles className="size-4" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-foreground">
+                  {subscription.plan_name} Plan
+                </span>
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
+                  {subscription.status}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Up to {subscription.limits.max_agents}{' '}
+                {subscription.limits.max_agents === 1 ? 'seat' : 'seats'} ·{' '}
+                {subscription.limits.max_contacts.toLocaleString()} contacts ·{' '}
+                {subscription.limits.max_monthly_messages.toLocaleString()} msgs/mo
+              </p>
+            </div>
+          </div>
+          <Link href="/pricing" target="_blank" rel="noopener noreferrer">
+            <Button variant="outline" size="sm" className="gap-1.5">
+              View Plans &amp; Upgrade
+              <ArrowUpRight className="size-3.5" />
+            </Button>
+          </Link>
+        </Card>
+      )}
 
       {/* Status tiles */}
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

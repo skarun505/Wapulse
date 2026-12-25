@@ -6,6 +6,7 @@ import { validateAiCredentials } from '@/lib/ai/validate'
 import { AiError, type AiProvider } from '@/lib/ai/types'
 import { normalizeOpenAiCompatibleBaseUrl } from '@/lib/ai/providers/openai-compatible'
 import { canReuseStoredAiKey } from '@/lib/ai/stored-key'
+import { getPlatformAiFallback } from '@/lib/ai/config'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -73,19 +74,25 @@ export async function POST(request: Request) {
     }
 
     if (!apiKeyPlain) {
-      if (!existing?.api_key || !canReuseStoredAiKey(existing, provider, baseUrl)) {
-        return NextResponse.json(
-          { error: t('ai.enterApiKey') },
-          { status: 400 },
-        )
-      }
-      try {
-        apiKeyPlain = decrypt(existing.api_key)
-      } catch {
-        return NextResponse.json(
-          { error: t('ai.storedKeyReenter') },
-          { status: 400 },
-        )
+      if (existing?.api_key && canReuseStoredAiKey(existing, provider, baseUrl)) {
+        try {
+          apiKeyPlain = decrypt(existing.api_key)
+        } catch {
+          return NextResponse.json(
+            { error: t('ai.storedKeyReenter') },
+            { status: 400 },
+          )
+        }
+      } else {
+        const platform = getPlatformAiFallback()
+        if (platform) {
+          apiKeyPlain = platform.apiKey
+        } else {
+          return NextResponse.json(
+            { error: t('ai.enterApiKey') },
+            { status: 400 },
+          )
+        }
       }
     }
 

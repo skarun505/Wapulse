@@ -199,6 +199,38 @@ export default function BroadcastsPage() {
         </GatedButton>
       </div>
 
+      {broadcasts.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {(() => {
+            const totalSent = broadcasts.reduce((sum, b) => sum + (b.sent_count ?? 0), 0);
+            const totalDelivered = broadcasts.reduce((sum, b) => sum + (b.delivered_count ?? 0), 0);
+            const totalRead = broadcasts.reduce((sum, b) => sum + (b.read_count ?? 0), 0);
+            const deliveryRate = percent(totalDelivered, totalSent);
+            const readRate = percent(totalRead, totalDelivered);
+            return (
+              <>
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <p className="text-xs font-medium text-muted-foreground">Total Campaigns</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-foreground">{broadcasts.length}</p>
+                </div>
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <p className="text-xs font-medium text-muted-foreground">Messages Sent</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-foreground">{totalSent.toLocaleString()}</p>
+                </div>
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <p className="text-xs font-medium text-muted-foreground">Delivery Rate</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400">{deliveryRate}%</p>
+                </div>
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <p className="text-xs font-medium text-muted-foreground">Read Rate</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-primary">{readRate}%</p>
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      )}
+
       {broadcasts.length === 0 ? (
         <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-border bg-card">
           <Radio className="mb-3 h-10 w-10 text-muted-foreground" />

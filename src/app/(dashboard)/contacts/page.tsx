@@ -49,7 +49,10 @@ import {
   SlidersHorizontal,
   Filter,
   X,
+  Bookmark,
+  Radio,
 } from 'lucide-react';
+import Link from 'next/link';
 import { ContactForm } from '@/components/contacts/contact-form';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
 import { ImportModal } from '@/components/contacts/import-modal';
@@ -106,6 +109,67 @@ export default function ContactsPage() {
 
   // All tags for display
   const [tagsMap, setTagsMap] = useState<Record<string, Tag>>({});
+
+  // Saved Smart Segments (localStorage-backed)
+  interface SavedSegment {
+    id: string;
+    name: string;
+    search: string;
+    tagIds: string[];
+    countryCode: string | null;
+  }
+  const [segments, setSegments] = useState<SavedSegment[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem('wapulse.contacts.segments');
+      return raw ? (JSON.parse(raw) as SavedSegment[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [segmentModalOpen, setSegmentModalOpen] = useState(false);
+  const [segmentName, setSegmentName] = useState('');
+
+  const persistSegments = (next: SavedSegment[]) => {
+    setSegments(next);
+    try {
+      localStorage.setItem('wapulse.contacts.segments', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const hasSegmentFilters = Boolean(search.trim() || selectedTagIds.length > 0 || countryCode);
+
+  const handleSaveSegment = () => {
+    const trimmed = segmentName.trim();
+    if (!trimmed) return;
+    const next: SavedSegment[] = [
+      ...segments,
+      {
+        id: crypto.randomUUID(),
+        name: trimmed,
+        search: search.trim(),
+        tagIds: selectedTagIds,
+        countryCode,
+      },
+    ];
+    persistSegments(next);
+    setSegmentName('');
+    setSegmentModalOpen(false);
+    toast.success(`Saved segment "${trimmed}"`);
+  };
+
+  const applySegment = (seg: SavedSegment) => {
+    setSearch(seg.search);
+    setSelectedTagIds(seg.tagIds);
+    setCountryCode(seg.countryCode);
+    setPage(0);
+  };
+
+  const deleteSegment = (id: string) => {
+    persistSegments(segments.filter((s) => s.id !== id));
+  };
 
   // Guards against out-of-order fetch responses: each fetchContacts run
   // claims a sequence number and only the latest is allowed to commit its
@@ -376,7 +440,16 @@ export default function ContactsPage() {
             {totalCount > 0 ? t('subtitle', { count: totalCount }) : t('subtitleZero')}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/broadcasts/new">
+            <Button
+              variant="outline"
+              className="border-border text-muted-foreground hover:bg-muted"
+            >
+              <Radio className="size-4 text-primary" />
+              Campaign
+            </Button>
+          </Link>
           {canEditSettings && (
             <Button
               variant="outline"
@@ -411,6 +484,48 @@ export default function ContactsPage() {
 
       {/* Search + tag filter */}
       <div className="space-y-2">
+        {/* Smart Segments Bar */}
+        {(segments.length > 0 || hasSegmentFilters) && (
+          <div className="flex flex-wrap items-center gap-1.5 pb-1">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground mr-1">
+              <Bookmark className="size-3.5" />
+              Segments:
+            </span>
+            {segments.map((seg) => (
+              <span
+                key={seg.id}
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground"
+              >
+                <button
+                  type="button"
+                  onClick={() => applySegment(seg)}
+                  className="hover:text-primary"
+                >
+                  {seg.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteSegment(seg.id)}
+                  aria-label={`Delete segment ${seg.name}`}
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            ))}
+            {hasSegmentFilters && (
+              <button
+                type="button"
+                onClick={() => setSegmentModalOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full border border-dashed border-primary/50 bg-primary/5 px-2.5 py-0.5 text-xs font-medium text-primary hover:bg-primary/10"
+              >
+                <Plus className="size-3" />
+                Save as Segment
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative w-full max-w-sm">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
@@ -859,6 +974,47 @@ export default function ContactsPage() {
             >
               {deleting && <Loader2 className="size-4 animate-spin" />}
               {t('deleteBtn')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Save Smart Segment */}
+      <Dialog open={segmentModalOpen} onOpenChange={setSegmentModalOpen}>
+        <DialogContent className="bg-popover border-border text-popover-foreground sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-popover-foreground">
+              Save Smart Segment
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              Save your current search, tag, and country filters for 1-click access.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            <Input
+              value={segmentName}
+              onChange={(e) => setSegmentName(e.target.value)}
+              placeholder="e.g. VIP India Leads"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSaveSegment();
+              }}
+              className="bg-card border-border text-foreground"
+            />
+          </div>
+          <DialogFooter className="bg-popover border-border">
+            <Button
+              variant="outline"
+              onClick={() => setSegmentModalOpen(false)}
+              className="border-border text-muted-foreground hover:bg-muted"
+            >
+              {t('cancel')}
+            </Button>
+            <Button
+              onClick={handleSaveSegment}
+              disabled={!segmentName.trim()}
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              Save Segment
             </Button>
           </DialogFooter>
         </DialogContent>

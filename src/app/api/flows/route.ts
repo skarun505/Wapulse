@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 import { getFlowTemplate } from '@/lib/flows/templates'
+import { enforceFeatureQuota } from '@/lib/billing/quota'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -78,6 +79,11 @@ export async function POST(request: Request) {
       { error: t('common.profileNotLinked') },
       { status: 403 },
     )
+  }
+
+  const quotaBlock = await enforceFeatureQuota(supabase, accountId, 'flows')
+  if (quotaBlock) {
+    return quotaBlock
   }
 
   const body = (await request.json().catch(() => null)) as

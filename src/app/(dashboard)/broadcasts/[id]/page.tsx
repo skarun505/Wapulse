@@ -35,6 +35,7 @@ import {
   Trash2,
   PlayCircle,
   RotateCcw,
+  Repeat,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -372,6 +373,79 @@ export default function BroadcastDetailPage() {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10"
+                />
+              }
+            >
+              <Repeat className="h-3.5 w-3.5" />
+              Retarget
+              <ChevronDown className="h-3 w-3" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="border-border bg-popover">
+              <DropdownMenuItem
+                onClick={() => {
+                  const targets = recipients
+                    .filter((r) => r.status === 'delivered' && r.contact?.phone)
+                    .map((r) => ({ phone: r.contact!.phone!, name: r.contact?.name ?? undefined }));
+                  if (targets.length === 0) {
+                    toast.info('No unread recipients to retarget.');
+                    return;
+                  }
+                  sessionStorage.setItem(
+                    'wapulse.retarget',
+                    JSON.stringify({ name: `${broadcast.name} (Unread Follow-up)`, csvContacts: targets }),
+                  );
+                  router.push('/broadcasts/new?retarget=1');
+                }}
+              >
+                Retarget Unread ({broadcast.delivered_count ?? 0})
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  const targets = recipients
+                    .filter((r) => r.status === 'replied' && r.contact?.phone)
+                    .map((r) => ({ phone: r.contact!.phone!, name: r.contact?.name ?? undefined }));
+                  if (targets.length === 0) {
+                    toast.info('No replied recipients to follow up.');
+                    return;
+                  }
+                  sessionStorage.setItem(
+                    'wapulse.retarget',
+                    JSON.stringify({ name: `${broadcast.name} (Replied Follow-up)`, csvContacts: targets }),
+                  );
+                  router.push('/broadcasts/new?retarget=1');
+                }}
+              >
+                Follow-up Replied ({broadcast.replied_count ?? 0})
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  const targets = recipients
+                    .filter((r) => r.status === 'failed' && r.contact?.phone)
+                    .map((r) => ({ phone: r.contact!.phone!, name: r.contact?.name ?? undefined }));
+                  if (targets.length === 0) {
+                    toast.info('No failed recipients to retry.');
+                    return;
+                  }
+                  sessionStorage.setItem(
+                    'wapulse.retarget',
+                    JSON.stringify({ name: `${broadcast.name} (Retry)`, csvContacts: targets }),
+                  );
+                  router.push('/broadcasts/new?retarget=1');
+                }}
+              >
+                Re-campaign Failed ({broadcast.failed_count ?? 0})
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
         {/* Delete — inline-confirm pattern matches the pipeline-settings
             "Delete Pipeline" flow. Mid-send broadcasts can't be deleted
             because orphaning in-flight Meta messages would leave the
@@ -414,6 +488,7 @@ export default function BroadcastDetailPage() {
             {t('delete')}
           </Button>
         )}
+        </div>
       </div>
 
       {/* Resume / retry (issue #472). Only rendered when there is

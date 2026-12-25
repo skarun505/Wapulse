@@ -22,7 +22,11 @@ import {
   Plus,
   MessageSquareDashed,
   Zap,
+  StickyNote,
+  MessageSquare,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { GatedButton } from "@/components/ui/gated-button";
 import {
@@ -111,6 +115,7 @@ interface MediaDraft {
 
 interface MessageComposerProps {
   conversationId: string;
+  contactId?: string;
   sessionExpired: boolean;
   onSend: (text: string, replyToId?: string) => void;
   onSendMedia: (payload: SendMediaPayload) => void;
@@ -133,6 +138,7 @@ const OPUS_ENCODER_PATH = "/opus/encoderWorker.min.js";
 
 export function MessageComposer({
   conversationId,
+  contactId,
   sessionExpired,
   onSend,
   onSendMedia,
@@ -143,7 +149,9 @@ export function MessageComposer({
 }: MessageComposerProps) {
   const t = useTranslations("Inbox.composer");
   const tGate = useTranslations("GatedButton");
+  const { accountId, user } = useAuth();
 
+  const [composerMode, setComposerMode] = useState<"reply" | "note">("reply");
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [drafting, setDrafting] = useState(false);
@@ -237,7 +245,37 @@ export function MessageComposer({
 
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
-    if (!trimmed || sending || sessionExpired) return;
+    if (!trimmed || sending) return;
+
+    if (composerMode === "note") {
+      if (!contactId || !accountId) {
+        toast.error("Unable to save note for this contact.");
+        return;
+      }
+      setSending(true);
+      try {
+        const supabase = createClient();
+        const { error } = await supabase.from("contact_notes").insert({
+          contact_id: contactId,
+          account_id: accountId,
+          user_id: user?.id,
+          note_text: trimmed,
+        });
+        if (error) throw error;
+        setText("");
+        if (textareaRef.current) {
+          textareaRef.current.style.height = "auto";
+        }
+        toast.success("Internal note saved");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to save note");
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+
+    if (sessionExpired) return;
 
     setSending(true);
     try {
@@ -249,7 +287,7 @@ export function MessageComposer({
     } finally {
       setSending(false);
     }
-  }, [text, sending, sessionExpired, onSend, replyTo?.id]);
+  }, [text, sending, composerMode, contactId, accountId, user?.id, sessionExpired, onSend, replyTo?.id]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -553,8 +591,51 @@ export function MessageComposer({
   // ---- Render --------------------------------------------------------
 
   return (
-    <div className="border-t border-border bg-card p-3">
-      {replyTo && (
+    <div
+      className={cn(
+        "border-t border-border p-3 transition-colors",
+        composerMode === "note" ? "bg-amber-500/5" : "bg-card",
+      )}
+    >
+      {/* Mode switcher: Reply vs Internal Note */}
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="inline-flex items-center rounded-lg border border-border bg-muted/60 p-0.5">
+          <button
+            type="button"
+            onClick={() => setComposerMode("reply")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+              composerMode === "reply"
+                ? "bg-background text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <MessageSquare className="h-3 w-3 text-primary" />
+            Reply
+          </button>
+          <button
+            type="button"
+            onClick={() => setComposerMode("note")}
+            disabled={!contactId}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+              composerMode === "note"
+                ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <StickyNote className="h-3 w-3" />
+            Internal Note
+          </button>
+        </div>
+        {composerMode === "note" && (
+          <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+            Private to team — not sent on WhatsApp
+          </span>
+        )}
+      </div>
+
+      {replyTo && composerMode === "reply" && (
         <div className="mb-2">
           <ReplyQuote
             authorLabel={replyTo.authorLabel}
@@ -754,21 +835,23 @@ export function MessageComposer({
             onChange={handleChange}
             onKeyDown={handleKeyDown}
             placeholder={
-              readOnly
-                ? t("readOnlyPlaceholder")
-                : sessionExpired
-                  ? t("sessionExpiredPlaceholder")
-                  : t("typeMessagePlaceholder")
+              composerMode === "note"
+                ? "Write a private internal note for your team..."
+                : readOnly
+                  ? t("readOnlyPlaceholder")
+                  : sessionExpired
+                    ? t("sessionExpiredPlaceholder")
+                    : t("typeMessagePlaceholder")
             }
-            disabled={sessionExpired || readOnly}
+            disabled={composerMode === "reply" ? sessionExpired || readOnly : readOnly}
             rows={1}
-            // Textarea keeps its own inline title — the GatedButton
-            // wrapping pattern doesn't apply to non-button inputs.
-            // The placeholder text also surfaces the read-only state.
             title={readOnly ? t("readOnlyTitle") : undefined}
             className={cn(
-              "order-1 min-w-0 flex-1 resize-none rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 sm:order-2",
-              (sessionExpired || readOnly) && "cursor-not-allowed opacity-50"
+              "order-1 min-w-0 flex-1 resize-none rounded-xl border px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors sm:order-2",
+              composerMode === "note"
+                ? "border-amber-500/40 bg-amber-500/10 focus:border-amber-500"
+                : "border-border bg-muted focus:border-primary/50",
+              composerMode === "reply" && (sessionExpired || readOnly) && "cursor-not-allowed opacity-50"
             )}
           />
 
@@ -776,7 +859,7 @@ export function MessageComposer({
             size="sm"
             canAct={!readOnly}
             gateReason={tGate("reasons.sendMessages")}
-            disabled={!text.trim() || sessionExpired || sending}
+            disabled={!text.trim() || (composerMode === "reply" && sessionExpired) || sending}
             onClick={handleSend}
             className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
           >

@@ -16,6 +16,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { MessageSquare, UsersRound } from "lucide-react";
+import { AuthSplitShell } from "@/components/auth/auth-split-shell";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless it sits under a Suspense boundary. We split the form into
@@ -84,8 +86,8 @@ function LoginPageInner() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md border-border bg-card">
+    <AuthSplitShell>
+      <Card className="w-full border-border bg-card shadow-sm">
         <CardHeader className="items-center text-center">
           <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
             {inviteToken ? (
@@ -104,6 +106,18 @@ function LoginPageInner() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="mb-4 space-y-4">
+            <GoogleAuthButton inviteToken={inviteToken} label="Sign in with Google" />
+            <div className="relative flex items-center justify-center">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border" />
+              </div>
+              <span className="relative bg-card px-2.5 text-[11px] uppercase tracking-wider text-muted-foreground">
+                or continue with email
+              </span>
+            </div>
+          </div>
+
           <form onSubmit={handleLogin} className="flex flex-col gap-4">
             {linkErrorMessage && !error && (
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
@@ -177,6 +191,6 @@ function LoginPageInner() {
           </p>
         </CardContent>
       </Card>
-    </div>
+    </AuthSplitShell>
   );
 }

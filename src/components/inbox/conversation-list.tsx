@@ -8,9 +8,10 @@ import {
   normalizeConversations,
 } from "@/lib/inbox/conversations";
 import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
+import { getSessionWindowBadge } from "@/lib/inbox/session-window";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
-import { Search, ChevronDown, X, SquarePen } from "lucide-react";
+import { Search, ChevronDown, X, SquarePen, Clock } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
@@ -262,6 +263,35 @@ export function ConversationList({
           )}
         </div>
 
+        {/* Quick triage pills (AiSensy / WATI style) */}
+        <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+          {(
+            [
+              { value: "all", label: t("filterAll") },
+              { value: "unread", label: t("filterUnread") },
+              { value: "waiting", label: t("filterWaiting") },
+              { value: "expiring", label: t("filterExpiring") },
+            ] as const
+          ).map((pill) => {
+            const active = filter === pill.value;
+            return (
+              <button
+                key={pill.value}
+                type="button"
+                onClick={() => setFilter(pill.value)}
+                className={cn(
+                  "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="flex flex-wrap items-center gap-1">
           <DropdownMenu>
             <DropdownMenuTrigger className="inline-flex items-center justify-center h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground rounded-md hover:bg-muted">
@@ -439,6 +469,7 @@ export function ConversationList({
                 conversation={conv}
                 isActive={conv.id === activeConversationId}
                 onSelect={handleSelect}
+                now={now}
                 t={t}
               />
             ))}
@@ -453,6 +484,7 @@ interface ConversationItemProps {
   conversation: Conversation;
   isActive: boolean;
   onSelect: (conversation: Conversation) => void;
+  now: number;
   t: ReturnType<typeof useTranslations>;
 }
 
@@ -460,6 +492,7 @@ function ConversationItem({
   conversation,
   isActive,
   onSelect,
+  now,
   t,
 }: ConversationItemProps) {
   const dateLocale = getDateLocale(useLocale());
@@ -477,6 +510,7 @@ function ConversationItem({
         addSuffix: false,
       })
     : "";
+  const windowBadge = getSessionWindowBadge(conversation.last_inbound_at, now);
 
   return (
     <button
@@ -512,6 +546,22 @@ function ConversationItem({
             {conversation.last_message_text || t("noMessagesYet")}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
+            {windowBadge.state !== "none" && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[10px] font-medium",
+                  windowBadge.state === "active" &&
+                    "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+                  windowBadge.state === "expiring" &&
+                    "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+                  windowBadge.state === "expired" &&
+                    "bg-red-500/10 text-red-600 dark:text-red-400",
+                )}
+              >
+                <Clock className="h-2.5 w-2.5" />
+                {windowBadge.label}
+              </span>
+            )}
             {conversation.unread_count > 0 && (
               <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
                 {conversation.unread_count}
